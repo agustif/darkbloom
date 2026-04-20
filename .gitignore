@@ -1,0 +1,86 @@
+# Build artifacts
+target/
+*.o
+*.a
+*.dylib
+
+.next/
+
+# Rust
+Cargo.lock
+
+# Go
+coordinator/bin/
+
+# Swift (all .build and .swiftpm dirs anywhere)
+.build/
+.swiftpm/
+
+# Node.js / TypeScript
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.egg-info/
+dist/
+build/
+.venv/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Config (local dev)
+*.local.toml
+.env
+.env.*
+coordinator/.env
+
+# Keys and certificates (never commit)
+*.pem
+*.csr
+*.p12
+enclave_key.data
+
+# Compiled binaries (coordinator)
+coordinator/eigeninference-coordinator
+coordinator/eigeninference-coordinator-linux
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+
+# Temp directories
+tmp/
+
+
+d-inf-docs/
+.vercel
+.claude/worktrees/
+.external/
+
+# Generated prompts
+claude-voice-system-prompt.md
+
+# Solana test validator ledger (local testing)
+test-ledger/
+
+# Internal docs (contain infra details, not for public repo)
+docs/coordinator-deploy-runbook.md
+docs/.private/
+
+# Rust cross-language test build artifacts
+coordinator/internal/e2e/testdata/decrypt/target/
+coordinator/coordinator
+coordinator/eigeninference-coordinator-linux
+docs/RUNBOOK.md
