@@ -267,8 +267,10 @@ final class StatusViewModel: ObservableObject {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
         proc.arguments = ["-f", "darkbloom serve"]
-        proc.standardOutput = Pipe()
-        proc.standardError = Pipe()
+        // Only the exit status matters. Discard output so a large pgrep result
+        // can never fill a pipe buffer and deadlock waitUntilExit().
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
         try? proc.run()
         proc.waitUntilExit()
         return proc.terminationStatus == 0
@@ -368,11 +370,15 @@ final class StatusViewModel: ObservableObject {
         hardwareProcess.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
         hardwareProcess.arguments = ["SPHardwareDataType"]
         hardwareProcess.standardOutput = hardwarePipe
-        hardwareProcess.standardError = Pipe()
+        hardwareProcess.standardError = FileHandle.nullDevice
         try? hardwareProcess.run()
-        hardwareProcess.waitUntilExit()
-
+        // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+        // ~512 bytes; system_profiler output exceeds that, so the child blocks
+        // in write() while the parent blocks in waitUntilExit() — a deadlock.
+        // readDataToEndOfFile() reads until the child closes stdout, so it also
+        // serves as the join point; waitUntilExit() then just reaps.
         let hardwareData = hardwarePipe.fileHandleForReading.readDataToEndOfFile()
+        hardwareProcess.waitUntilExit()
         let hardwareOutput = String(data: hardwareData, encoding: .utf8) ?? ""
 
         for line in hardwareOutput.components(separatedBy: "\n") {
@@ -415,11 +421,12 @@ final class StatusViewModel: ObservableObject {
             displayProcess.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
             displayProcess.arguments = ["SPDisplaysDataType"]
             displayProcess.standardOutput = displayPipe
-            displayProcess.standardError = Pipe()
+            displayProcess.standardError = FileHandle.nullDevice
             try? displayProcess.run()
-            displayProcess.waitUntilExit()
-
+            // Drain stdout before waiting to avoid the pipe-buffer deadlock
+            // (see the SPHardwareDataType call above).
             let displayData = displayPipe.fileHandleForReading.readDataToEndOfFile()
+            displayProcess.waitUntilExit()
             let displayOutput = String(data: displayData, encoding: .utf8) ?? ""
 
             for line in displayOutput.components(separatedBy: "\n") {

@@ -178,11 +178,15 @@ func getChipName() -> String {
     process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
     process.arguments = ["SPHardwareDataType"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     try? process.run()
-    process.waitUntilExit()
-
+    // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+    // ~512 bytes; output from system_profiler / diskutil exceeds that, so the
+    // child blocks in write() while the parent blocks in waitUntilExit().
+    // readDataToEndOfFile() reads until the child closes stdout and doubles as
+    // the join point; waitUntilExit() then just reaps.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
 
     for line in output.components(separatedBy: "\n") {
@@ -210,11 +214,15 @@ func getSerialNumber() -> String? {
     process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
     process.arguments = ["SPHardwareDataType"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     try? process.run()
-    process.waitUntilExit()
-
+    // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+    // ~512 bytes; output from system_profiler / diskutil exceeds that, so the
+    // child blocks in write() while the parent blocks in waitUntilExit().
+    // readDataToEndOfFile() reads until the child closes stdout and doubles as
+    // the join point; waitUntilExit() then just reaps.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
 
     for line in output.components(separatedBy: "\n") {
@@ -238,16 +246,17 @@ func checkRDMADisabled() -> Bool {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/rdma_ctl")
     process.arguments = ["status"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     do {
         try process.run()
     } catch {
         // rdma_ctl not available — RDMA not supported on this Mac
         return true
     }
-    process.waitUntilExit()
-
+    // Drain stdout before waiting to avoid the pipe-buffer deadlock
+    // (see the other posture checks in this file).
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
     return output.trimmingCharacters(in: .whitespacesAndNewlines) == "disabled"
 }
@@ -263,11 +272,15 @@ func checkSIPEnabled() -> Bool {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/csrutil")
     process.arguments = ["status"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     try? process.run()
-    process.waitUntilExit()
-
+    // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+    // ~512 bytes; output from system_profiler / diskutil exceeds that, so the
+    // child blocks in write() while the parent blocks in waitUntilExit().
+    // readDataToEndOfFile() reads until the child closes stdout and doubles as
+    // the join point; waitUntilExit() then just reaps.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
     return output.contains("enabled")
 }
@@ -295,11 +308,15 @@ func checkAuthenticatedRootEnabled() -> Bool {
     process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
     process.arguments = ["info", "/"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     try? process.run()
-    process.waitUntilExit()
-
+    // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+    // ~512 bytes; output from system_profiler / diskutil exceeds that, so the
+    // child blocks in write() while the parent blocks in waitUntilExit().
+    // readDataToEndOfFile() reads until the child closes stdout and doubles as
+    // the join point; waitUntilExit() then just reaps.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
 
     for line in output.components(separatedBy: "\n") {
@@ -322,11 +339,15 @@ func getSystemVolumeHash() -> String? {
     process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
     process.arguments = ["info", "/"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
     try? process.run()
-    process.waitUntilExit()
-
+    // Drain stdout BEFORE waiting for exit. macOS pipe buffers hold only
+    // ~512 bytes; output from system_profiler / diskutil exceeds that, so the
+    // child blocks in write() while the parent blocks in waitUntilExit().
+    // readDataToEndOfFile() reads until the child closes stdout and doubles as
+    // the join point; waitUntilExit() then just reaps.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
 
     // Extract hash from snapshot name: com.apple.os.update-<HASH>

@@ -151,9 +151,13 @@ final class ModelManager: ObservableObject {
                         proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
                         proc.arguments = ["huggingface-cli", "download", modelId]
 
-                        let pipe = Pipe()
-                        proc.standardOutput = pipe
-                        proc.standardError = pipe
+                        // Output is unused here (only the exit status matters),
+                        // so discard it. Piping without draining would deadlock:
+                        // huggingface-cli's progress output quickly exceeds the
+                        // ~512-byte macOS pipe buffer, blocking the child in
+                        // write() while we block in waitUntilExit().
+                        proc.standardOutput = FileHandle.nullDevice
+                        proc.standardError = FileHandle.nullDevice
 
                         do {
                             try proc.run()

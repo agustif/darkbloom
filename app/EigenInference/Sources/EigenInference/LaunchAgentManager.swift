@@ -40,8 +40,10 @@ enum LaunchAgentManager {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/bin/launchctl")
             proc.arguments = ["unload", legacyPlistPath.path]
-            proc.standardOutput = Pipe()
-            proc.standardError = Pipe()
+            // launchctl output is unused; discard it so it can never fill a
+            // pipe buffer and deadlock waitUntilExit().
+            proc.standardOutput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
             try? proc.run()
             proc.waitUntilExit()
             try? FileManager.default.removeItem(at: legacyPlistPath)
@@ -92,8 +94,10 @@ enum LaunchAgentManager {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/bin/launchctl")
         proc.arguments = ["load", plistPath.path]
-        proc.standardOutput = Pipe()
-        proc.standardError = Pipe()
+        // launchctl output is unused; discard it so it can never fill a
+        // pipe buffer and deadlock waitUntilExit().
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
         try proc.run()
         proc.waitUntilExit()
     }
@@ -107,8 +111,10 @@ enum LaunchAgentManager {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/bin/launchctl")
             proc.arguments = ["unload", path.path]
-            proc.standardOutput = Pipe()
-            proc.standardError = Pipe()
+            // launchctl output is unused; discard it so it can never fill a
+            // pipe buffer and deadlock waitUntilExit().
+            proc.standardOutput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
             try? proc.run()
             proc.waitUntilExit()
 

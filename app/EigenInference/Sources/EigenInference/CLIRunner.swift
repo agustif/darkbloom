@@ -54,12 +54,15 @@ final class CLIRunner {
         whichProcess.executableURL = URL(fileURLWithPath: "/usr/bin/which")
         whichProcess.arguments = ["darkbloom"]
         whichProcess.standardOutput = whichPipe
-        whichProcess.standardError = Pipe()
+        whichProcess.standardError = FileHandle.nullDevice
         do {
             try whichProcess.run()
+            // Drain stdout before waiting to avoid a pipe-buffer deadlock
+            // (macOS pipe buffers are ~512B; waiting before reading can hang
+            // a child that fills the buffer).
+            let data = whichPipe.fileHandleForReading.readDataToEndOfFile()
             whichProcess.waitUntilExit()
             if whichProcess.terminationStatus == 0 {
-                let data = whichPipe.fileHandleForReading.readDataToEndOfFile()
                 if let path = String(data: data, encoding: .utf8)?
                     .trimmingCharacters(in: .whitespacesAndNewlines),
                    !path.isEmpty {
@@ -110,10 +113,29 @@ final class CLIRunner {
 
                 do {
                     try proc.run()
-                    proc.waitUntilExit()
 
-                    let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-                    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+                    // Read stdout and stderr concurrently BEFORE waiting for
+                    // exit. macOS pipe buffers hold only ~512 bytes; if the
+                    // child fills either pipe it blocks in write() while the
+                    // parent blocks in waitUntilExit() — a deadlock. Draining
+                    // both on separate queues also prevents one pipe filling
+                    // while we block reading the other.
+                    var outData = Data()
+                    var errData = Data()
+                    let ioGroup = DispatchGroup()
+                    let ioQueue = DispatchQueue(label: "cli.pipe.read", attributes: .concurrent)
+                    ioGroup.enter()
+                    ioQueue.async {
+                        outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+                        ioGroup.leave()
+                    }
+                    ioGroup.enter()
+                    ioQueue.async {
+                        errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+                        ioGroup.leave()
+                    }
+                    ioGroup.wait()
+                    proc.waitUntilExit()
 
                     let result = CLIResult(
                         exitCode: proc.terminationStatus,
@@ -191,10 +213,29 @@ final class CLIRunner {
 
                 do {
                     try proc.run()
-                    proc.waitUntilExit()
 
-                    let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-                    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+                    // Read stdout and stderr concurrently BEFORE waiting for
+                    // exit. macOS pipe buffers hold only ~512 bytes; if the
+                    // child fills either pipe it blocks in write() while the
+                    // parent blocks in waitUntilExit() — a deadlock. Draining
+                    // both on separate queues also prevents one pipe filling
+                    // while we block reading the other.
+                    var outData = Data()
+                    var errData = Data()
+                    let ioGroup = DispatchGroup()
+                    let ioQueue = DispatchQueue(label: "cli.pipe.read", attributes: .concurrent)
+                    ioGroup.enter()
+                    ioQueue.async {
+                        outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+                        ioGroup.leave()
+                    }
+                    ioGroup.enter()
+                    ioQueue.async {
+                        errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+                        ioGroup.leave()
+                    }
+                    ioGroup.wait()
+                    proc.waitUntilExit()
 
                     continuation.resume(returning: CLIResult(
                         exitCode: proc.terminationStatus,
